@@ -52,13 +52,13 @@
         <div class="frame"><canvas id="big"></canvas></div>
       </div>
       <div id="shelf">
-        <label class="slider">
+        <label class="slider" for="size">
           <span
             ><span id="across"></span> <output id="sizeValue"></output
           ></span>
           <input type="range" id="size" step="2" />
         </label>
-        <label class="slider">
+        <label class="slider" for="colors">
           <span>Colours <output id="colorsValue"></output></span>
           <input type="range" id="colors" min="2" max="64" step="1" />
         </label>
@@ -66,7 +66,7 @@
           <span>Palette</span>
           <select id="palette"></select>
         </label>
-        <label class="slider wide" id="vibranceRow" hidden>
+        <label class="slider wide" id="vibranceRow" for="vibrance" hidden>
           <span>Vibrance <output id="vibranceValue"></output></span>
           <input type="range" id="vibrance" min="-100" max="100" step="1" />
         </label>
