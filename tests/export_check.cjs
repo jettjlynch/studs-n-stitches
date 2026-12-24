@@ -557,6 +557,53 @@ async function copyAndShare({ browser, engine, url, ok }) {
     await context.close();
   }
 
+  // A browser refuses to share when the picture took too long to make.
+  const slow = await open(
+    browser,
+    url,
+    1280,
+    `window.tries = [];
+     navigator.canShare = () => true;
+     navigator.share = async ({ files }) => {
+       tries.push(files[0].name);
+       if (tries.length === 1) throw new DOMException("late", "NotAllowedError");
+     };`,
+  );
+  try {
+    const { page } = slow;
+    const says = (message) =>
+      page.waitForFunction(
+        (m) => document.querySelector("#status").textContent === m,
+        message,
+      );
+    await openEffect(page, "pixels");
+    await openSheet(page);
+    await page.click("#share");
+    await says("Your picture is ready. Press Share again.");
+    await page.click("#share");
+    await says("Shared.");
+    ok(
+      (await page.evaluate(() => tries.join())) ===
+        "studs-n-stitches-pixels.png,studs-n-stitches-pixels.png",
+      `${tag} second press shares the picture already made`,
+    );
+
+    // Changing the options drops a picture that was waiting to be shared.
+    await page.evaluate(() => (tries.length = 0));
+    await page.click("#share");
+    await says("Your picture is ready. Press Share again.");
+    await page.click('#formats [data-value="svg"]');
+    await page.click("#share");
+    await says("Shared.");
+    ok(
+      (await page.evaluate(() => tries[1])) === "studs-n-stitches-pixels.svg",
+      `${tag} new options are not ignored`,
+    );
+    ok(!slow.errors.length, `${tag} slow: ${slow.errors.join(" | ")}`);
+  } finally {
+    await slow.context.close();
+  }
+
   const none = await open(
     browser,
     url,
@@ -619,6 +666,7 @@ async function bridge({ browser, engine, url, ok }) {
       ),
       `${tag} SVG goes to the app`,
     );
+    await page.click('#formats [data-value="png"]');
     await closeSheet(page);
     await page.evaluate(() => pmSave());
     await page.waitForFunction(() => sent.length === 2);
@@ -626,10 +674,51 @@ async function bridge({ browser, engine, url, ok }) {
       await page.evaluate(
         () =>
           sent[1].name === "studs-n-stitches-pixels.png" &&
-          sent[1].data.startsWith("iVBOR"),
+          sent[1].data.startsWith("iVBOR") &&
+          sent[1].last,
       ),
       `${tag} Cmd-S saves a PNG`,
     );
+    await openSheet(page);
+    await page.click('#formats [data-value="svg"]');
+    await closeSheet(page);
+    await idle(page);
+    await page.waitForFunction(() => !document.querySelector("#save").disabled);
+    await page.evaluate(() => pmSave());
+    await page.waitForFunction(() => sent.length === 3);
+    ok(
+      await page.evaluate(() => sent[2].name.endsWith(".svg")),
+      `${tag} Cmd-S follows the Save button`,
+    );
+    await shut(page);
+
+    // A picture over 8 MB goes in pieces that join up into the same file.
+    await openEffect(page, "bricks");
+    await setCells(page, 24);
+    await openSheet(page);
+    await page.click('#brickSizes [data-value="512"]');
+    await page.evaluate(() => (sent.length = 0));
+    await page.click("#sheetSave");
+    await page.waitForFunction(() => sent.at(-1)?.last, null, {
+      timeout: 180000,
+    });
+    const pieces = await page.evaluate(() => sent);
+    const whole = Buffer.concat(
+      pieces.map((p) => Buffer.from(p.data, "base64")),
+    );
+    const { w, h } = pngHeader(whole);
+    ok(
+      pieces.length > 1 &&
+        pieces.every((p, i) => !!p.name === (i === 0)) &&
+        pieces.filter((p) => p.last).length === 1,
+      `${tag} large picture sent in ${pieces.length} pieces`,
+    );
+    ok(
+      `${w} × ${h} px` === (await sizeLabel(page)) &&
+        whole.subarray(-8, -4).toString() === "IEND",
+      `${tag} pieces join into a whole PNG`,
+    );
+    await closeSheet(page);
     await shut(page);
 
     const jpeg = (await makeTurnedJpeg(page)).toString("base64");

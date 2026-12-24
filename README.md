@@ -27,7 +27,7 @@ The arrow keys, a swipe, or **Prev** and **Next** move between effects.
 | Bricks     | PNG        | Four sizes, below                        |
 | The others | PNG        | Fixed print size, up to 15.5 megapixels  |
 
-Pixels and Bricks can have a transparent background.
+Pixels and Bricks can have a transparent background. A Pixels PNG can be up to 32 megapixels; SVG has no limit.
 
 | Bricks size | Pixels per brick | A 64 × 44 grid becomes |
 | ----------- | ---------------- | ---------------------- |

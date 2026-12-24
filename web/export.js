@@ -8,6 +8,7 @@ const Exporter = (() => {
   const LARGE_BRICK_PIXELS = 200e6,
     MAX_BRICK_PIXELS = 800e6,
     MAX_PIXELS = 32e6,
+    PIECE = 8 * 1024 * 1024, // bytes handed to the Mac app at a time
     BAD_SCALE = "Choose a whole number from 1 to 32.",
     coarse = matchMedia("(pointer: coarse)");
   const TYPES = { png: "image/png", svg: "image/svg+xml" };
@@ -26,6 +27,7 @@ const Exporter = (() => {
   let frame = null,
     settled = null, // resolves once the frame's grid matches its controls
     job = null, // the one export in progress
+    prepared = null, // files that lost their chance to be shared
     flash = "", // "PNG saved", briefly, on the Save button
     flashTimer = 0,
     badScale = false;
@@ -64,7 +66,11 @@ const Exporter = (() => {
     const size = pixelSize();
     if (!size)
       return `Too large to save on this device. Move ${frame.effect.across} down to save it.`;
-    if (frame.effect.id === "pixels" && size[0] * size[1] > MAX_PIXELS)
+    if (
+      frame.effect.id === "pixels" &&
+      formatNow() === "png" &&
+      size[0] * size[1] > MAX_PIXELS
+    )
       return "Too large to save at this scale. Choose a smaller one in Options.";
     return "";
   }
@@ -102,10 +108,11 @@ const Exporter = (() => {
       });
     } else if (effect.id === "pixels") {
       const { scale } = options;
-      if (grid.W * scale * grid.H * scale > MAX_PIXELS) throw Error(problem());
       if (format === "svg")
         blob = new Blob([toSvg(grid, scale)], { type: TYPES.svg });
       else {
+        if (grid.W * scale * grid.H * scale > MAX_PIXELS)
+          throw Error("Too large to make. Choose a smaller scale.");
         const image = toImageData(grid, scale),
           canvas = Effects.canvas(image.width, image.height);
         canvas.getContext("2d").putImageData(image, 0, 0);
@@ -127,6 +134,15 @@ const Exporter = (() => {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }
 
+  function base64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
   // Hand a file to the Mac app, or download it. Resolves with what happened.
   async function deliver(blob, name, format, signal) {
     const native = window.webkit?.messageHandlers?.pmSave;
@@ -134,14 +150,15 @@ const Exporter = (() => {
       download(blob, name);
       return `${format.toUpperCase()} saved`;
     }
-    const address = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    });
-    signal.throwIfAborted();
-    native.postMessage({ name, data: address.split(",")[1] });
+    // A large picture goes over in pieces, so it is never in memory many times
+    // at once. The first carries the name; the last opens the save panel.
+    for (let at = 0; at < blob.size; at += PIECE) {
+      const piece = { data: await base64(blob.slice(at, at + PIECE)) };
+      if (at === 0) piece.name = name;
+      piece.last = at + PIECE >= blob.size;
+      signal.throwIfAborted();
+      await native.postMessage(piece);
+    }
     return `${format.toUpperCase()} ready`;
   }
 
@@ -152,9 +169,12 @@ const Exporter = (() => {
     else if (text) say(text);
   }
 
+  const lostItsClick = (error) => error.name === "NotAllowedError";
+
   // action is "save", "copy" or "share".
-  async function run(action, format) {
+  async function run(action) {
     if (!frame || job) return;
+    if (action === "share" && prepared) return shareAgain();
     if (
       action === "copy" &&
       !(navigator.clipboard?.write && window.ClipboardItem)
@@ -165,7 +185,7 @@ const Exporter = (() => {
     if (why) return tell(why);
 
     const target = frame,
-      type = action === "copy" ? "png" : format || formatNow(),
+      type = action === "copy" ? "png" : formatNow(),
       name = `studs-n-stitches-${target.effect.id}.${type}`,
       controller = new AbortController(),
       { signal } = controller,
@@ -205,7 +225,15 @@ const Exporter = (() => {
         signal.throwIfAborted();
         if (!navigator.canShare?.({ files }))
           return tell("Sharing is unavailable here. Use Save instead.");
-        await navigator.share({ files });
+        try {
+          await navigator.share({ files });
+        } catch (error) {
+          // Browsers only share soon after a click, and a large picture can take
+          // longer than that to make. It is ready now, so one more click will do.
+          if (!lostItsClick(error)) throw error;
+          prepared = files;
+          return tell("Your picture is ready. Press Share again.");
+        }
         tell("Shared.");
       } else {
         const result = await deliver(await blob, name, type, signal);
@@ -226,6 +254,18 @@ const Exporter = (() => {
         job = null;
         refresh();
       }
+    }
+  }
+
+  async function shareAgain() {
+    const files = prepared;
+    prepared = null;
+    try {
+      await navigator.share({ files });
+      tell("Shared.");
+    } catch (error) {
+      if (error.name !== "AbortError")
+        tell("Could not share the picture. Use Save instead.");
     }
   }
 
@@ -338,6 +378,7 @@ const Exporter = (() => {
   const closeSheet = () => sheet.open && sheet.close();
 
   function choose(change) {
+    prepared = null;
     Object.assign(options, change);
     $("#status").textContent = "";
     refresh();
@@ -345,6 +386,7 @@ const Exporter = (() => {
   function setScale() {
     const n = Number(custom.value);
     badScale = !Number.isInteger(n) || n < 1 || n > 32;
+    prepared = null;
     if (badScale) $("#status").textContent = BAD_SCALE;
     else choose({ scale: n });
   }
@@ -354,6 +396,7 @@ const Exporter = (() => {
   // However the sheet closes, Esc included, anything started from it stops.
   sheet.addEventListener("close", () => {
     if (job?.inSheet) cancel();
+    prepared = null;
     badScale = false;
     // This event arrives late, so leave a control that already has focus alone.
     if (!document.activeElement.matches("button, input, select"))
@@ -388,10 +431,10 @@ const Exporter = (() => {
   $("#copy").onclick = () => run("copy");
   $("#share").onclick = () => run("share");
 
-  // Cmd-S in the Mac app. It always saves a PNG.
+  // Cmd-S in the Mac app does what the Save button says.
   window.pmSave = () => {
     if (!frame) return say("Open a picture first, then press Cmd-S.");
-    run("save", "png");
+    run("save");
   };
 
   // Forget the frame, and abandon whatever it had started.
