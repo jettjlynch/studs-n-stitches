@@ -392,7 +392,9 @@ select {
   color: var(--ink);
 }
 #options[open] {
-  display: grid;
+  /* Not a grid: Safari stretches its rows to the full height. */
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 #options::backdrop {
