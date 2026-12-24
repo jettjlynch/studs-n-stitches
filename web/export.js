@@ -355,7 +355,9 @@ const Exporter = (() => {
   sheet.addEventListener("close", () => {
     if (job?.inSheet) cancel();
     badScale = false;
-    $("#optionsButton").focus({ preventScroll: true });
+    // This event arrives late, so leave a control that already has focus alone.
+    if (!document.activeElement.matches("button, input, select"))
+      $("#optionsButton").focus({ preventScroll: true });
   });
   // A click on the backdrop lands on the dialog itself.
   sheet.addEventListener("click", (e) => {
