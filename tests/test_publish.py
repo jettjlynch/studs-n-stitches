@@ -1,27 +1,15 @@
 """Run the Pages staging step on a copy of web/ and check what it would publish."""
 
-import re
 import shutil
 import subprocess
-from html.parser import HTMLParser
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/pages.yml"
+sys.path.insert(0, str(ROOT / "app"))
 
-
-class LocalFiles(HTMLParser):
-    """Collect the relative files an HTML page loads."""
-
-    def __init__(self, html):
-        super().__init__()
-        self.paths = []
-        self.feed(html)
-
-    def handle_starttag(self, tag, attrs):
-        for key, value in attrs:
-            if key in ("src", "href") and value and not re.match(r"\w+:|//|#", value):
-                self.paths.append(value)
+from web_files import loaded_files, missing_files  # noqa: E402
 
 
 def stage_command():
@@ -34,19 +22,45 @@ def files_in(folder):
     return {p.relative_to(folder) for p in folder.rglob("*") if p.is_file()}
 
 
+def add(web, name):
+    path = web / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("x")
+
+
 def test_pages_publishes_every_web_file(tmp_path):
     web = tmp_path / "web"
-    shutil.copytree(ROOT / "web", web, ignore=shutil.ignore_patterns("_bak"))
-    (web / "assets").mkdir()
-    (web / "assets/nested.bin").write_bytes(b"nested")
+    shutil.copytree(ROOT / "web", web, ignore=shutil.ignore_patterns("_bak", ".*"))
+    add(web, "deeper/still/nested.bin")
     expected = files_in(web)
-    (web / "_bak").mkdir()
-    (web / "_bak/old.js").write_text("not public")
+    for private in (
+        "_bak/old.js",
+        "assets/_bak/old.js",
+        ".hidden",
+        "assets/.hidden",
+        ".private/notes.txt",
+    ):
+        add(web, private)
 
     subprocess.run(["bash", "-euc", stage_command()], cwd=tmp_path, check=True)
 
     public = tmp_path / "public"
     assert files_in(public) == expected
-    loaded = LocalFiles((public / "index.html").read_text()).paths
-    assert "app.js" in loaded
-    assert [path for path in loaded if not (public / path).is_file()] == []
+    assert missing_files(public) == []
+
+
+def test_loaded_files_reach_the_bundles_named_later():
+    loaded = loaded_files(ROOT / "web")
+    assert {"wall.js", "fonts/bricolage.woff2", "effects/knit.js"} <= loaded
+    bundles = {
+        p.relative_to(ROOT / "web").as_posix()
+        for p in (ROOT / "web/assets").rglob("*.js")
+    }
+    assert bundles == {name for name in loaded if name.startswith("assets/")}
+
+
+def test_a_missing_file_is_named(tmp_path):
+    web = tmp_path / "web"
+    shutil.copytree(ROOT / "web", web)
+    (web / "assets/materials/knit.js").rename(tmp_path / "knit.js")
+    assert missing_files(web) == ["assets/materials/knit.js"]
