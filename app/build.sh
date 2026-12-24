@@ -32,9 +32,7 @@ while IFS= read -r file; do
   cmp "web/$file" "$RESOURCES/$file"
 done <"$BUILD/web-files"
 $PY app/web_files.py "$RESOURCES"
-# The icon tool keeps its working files beside its output, so draw outside the app.
-$PY app/make_icon.py "$BUILD/AppIcon.icns"
-cp "$BUILD/AppIcon.icns" "$RESOURCES/AppIcon.icns"
+$PY app/make_icon.py "$RESOURCES/AppIcon.icns"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 ditto -c -k --keepParent "$APP" "$ZIP"

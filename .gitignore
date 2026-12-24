@@ -2,9 +2,6 @@
 __pycache__/
 *.egg-info/
 .pytest_cache/
-_bak/
-BUILD_LOG.md.lock
-examples/src/cat-mustang-cutout.png
 
 dist/
 
@@ -13,12 +10,6 @@ build/
 *.app/
 *.dSYM/
 .DS_Store
-evidence/
-
-# Private working notes
-BUILD_LOG.md
-PLAN.md
 
 # Browser test dependencies
 node_modules/
-.gstack/
