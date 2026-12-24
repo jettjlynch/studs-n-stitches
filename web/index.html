@@ -62,15 +62,75 @@
           <span>Colours <output id="colorsValue"></output></span>
           <input type="range" id="colors" min="2" max="64" step="1" />
         </label>
-        <label class="slider">
+        <label class="slider wide">
           <span>Palette</span>
           <select id="palette"></select>
         </label>
+        <label class="slider wide" id="vibranceRow" hidden>
+          <span>Vibrance <output id="vibranceValue"></output></span>
+          <input type="range" id="vibrance" min="-100" max="100" step="1" />
+        </label>
+        <p class="limit" id="limit" role="status" hidden></p>
         <div class="buttons">
           <button id="compare" aria-pressed="false">Show photo</button>
+          <button id="optionsButton" aria-haspopup="dialog">Options</button>
           <button class="primary" id="save">Save PNG</button>
         </div>
       </div>
+    </dialog>
+
+    <dialog id="options" aria-labelledby="optionsTitle">
+      <h2 id="optionsTitle" tabindex="-1" autofocus>Save options</h2>
+      <p id="pixelSize"></p>
+      <div class="segments" id="formats" role="group" aria-label="File type">
+        <button data-value="png">PNG</button>
+        <button data-value="svg">SVG</button>
+      </div>
+      <div class="segments" id="scales" role="group" aria-label="Scale">
+        <button data-value="1">1×</button>
+        <button data-value="4">4×</button>
+        <button data-value="8">8×</button>
+        <button data-value="custom">Custom</button>
+      </div>
+      <label id="customRow">
+        Custom scale, 1 to 32
+        <input
+          type="number"
+          id="customScale"
+          min="1"
+          max="32"
+          step="1"
+          inputmode="numeric"
+        />
+      </label>
+      <div
+        class="segments"
+        id="brickSizes"
+        role="group"
+        aria-label="Brick size"
+      >
+        <button data-value="32">Small</button>
+        <button data-value="64">Medium</button>
+        <button data-value="128">Large</button>
+        <button data-value="512">Full</button>
+      </div>
+      <p id="hint"></p>
+      <p class="limit" id="sheetLimit" hidden></p>
+      <p class="limit" id="warning" hidden>
+        This is a very large file. It can take a minute to save, and some apps
+        may not open it.
+      </p>
+      <label class="check" id="transparentRow">
+        <input type="checkbox" id="transparent" />
+        Transparent background around the edges
+      </label>
+      <div class="buttons">
+        <button class="primary" id="sheetSave">Save PNG</button>
+        <button id="copy">Copy</button>
+        <button id="share" hidden>Share</button>
+      </div>
+      <p id="status" role="status"></p>
+      <button id="closeOptions">Close</button>
     </dialog>
 
     <div id="note" role="status"></div>
@@ -89,8 +149,8 @@
     <script src="effects/mosaic.js"></script>
     <script src="effects/halftone.js"></script>
     <script src="photos.js"></script>
-    <script src="export.js"></script>
     <script src="wall.js"></script>
+    <script src="export.js"></script>
     <script src="viewer.js"></script>
   </body>
 </html>

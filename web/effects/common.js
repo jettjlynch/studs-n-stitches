@@ -10,8 +10,8 @@
 //   aspect              cell height divided by cell width (default 1)
 //   oversample          grid cells asked from the engine per size step (default 1)
 //   ready()             optional, resolves once draw() may be called
-//   draw(ctx, grid, cw) paint the grid; cw is the cell width in canvas pixels
-//   png(grid)           optional, replaces the default PNG export
+//   draw(ctx, grid, cw, photo, settings)
+//                       paint the grid; cw is the cell width in canvas pixels
 // })
 //
 // grid is what the engine returns: { W, H, idx, pal }. idx -1 is transparent.
@@ -100,14 +100,20 @@ const Effects = (() => {
 
   // The saved PNG is about 2400 px wide, or effect.width, held under what phones
   // can allocate (16 million pixels).
-  async function png(effect, grid, photo) {
-    if (effect.png) return effect.png(grid);
+  function printCell(effect, grid) {
     const ratio = (grid.H * (effect.aspect || 1)) / grid.W;
     const target = Math.min(
       effect.width || 2400,
       Math.floor(Math.sqrt(15.5e6 / ratio)),
     );
-    const cw = Math.max(1, Math.floor(target / grid.W));
+    return Math.max(1, Math.floor(target / grid.W));
+  }
+  const printSize = (effect, grid) =>
+    size(effect, grid, printCell(effect, grid));
+
+  // Bricks and Pixels have sizes of their own: see export.js.
+  async function png(effect, grid, photo) {
+    const cw = printCell(effect, grid);
     const c = canvas(...size(effect, grid, cw));
     effect.draw(c.getContext("2d"), grid, cw, photo);
     const blob = await new Promise((done) => c.toBlob(done, "image/png"));
@@ -127,6 +133,7 @@ const Effects = (() => {
     srgb,
     stamp,
     size,
+    printSize,
     png,
   };
 })();

@@ -39,7 +39,16 @@ const Photos = (() => {
     const held = store.get(message.key);
     src = held.src;
     cache = held.cache;
-    const grid = pixelate(message.o);
+    let grid = pixelate(message.o);
+    if (grid && message.cut) {
+      // Clear the background connected to the border, as the engine does.
+      const g = gridFor(message.o.cells, message.o.square),
+        { lab, alpha } = cellColours(g, message.o.edges, message.o.clean),
+        out = floodBg(lab, alpha, g.W, g.H, 0.09),
+        idx = new Int16Array(grid.idx);
+      for (let i = 0; i < idx.length; i++) if (out[i]) idx[i] = -1;
+      grid = { ...grid, idx };
+    }
     held.cache = cache;
     return grid;
   }
@@ -134,11 +143,18 @@ onmessage = ({ data }) => {
 
   // The grid for one photo, at { cells, colors, palette } and a cell shape.
   // tone false keeps the photo's own colours: no lift for dark photos.
-  function grid(photo, { cells, colors, palette }, aspect = 1, tone = true) {
+  // cut leaves the background transparent.
+  function grid(
+    photo,
+    { cells, colors, palette },
+    aspect = 1,
+    tone = true,
+    cut = false,
+  ) {
     return new Promise((resolve, reject) => {
       const run = () => {
         const key = `${photo.id}|${aspect}`,
-          message = { id: ++nextId, key };
+          message = { id: ++nextId, key, cut };
         if (!sent.has(key)) {
           message.src = prepare(photo, aspect);
           sent.set(key, autoTone(message.src));

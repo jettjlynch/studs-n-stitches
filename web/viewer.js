@@ -90,6 +90,24 @@ const Viewer = (() => {
     $("#colors").value = settings.colors;
     $("#colorsValue").value = settings.colors;
     $("#palette").value = settings.palette;
+    $("#vibranceRow").hidden = effect.id !== "bricks";
+    $("#vibrance").value = settings.vibrance;
+    $("#vibranceValue").value =
+      (settings.vibrance > 0 ? "+" : "") + settings.vibrance;
+  }
+  // Vibrance only repaints. At most one repaint waits, so a slow phone skips to
+  // the newest value instead of working through every step.
+  let repaint = 0;
+  function setVibrance(value) {
+    if (!open) return;
+    open.settings.vibrance = value;
+    controls();
+    repaint ||= requestAnimationFrame(() => {
+      repaint = 0;
+      if (!open) return;
+      if (showingPhoto) setPhotoView(false);
+      else fit();
+    });
   }
   function setPhotoView(on) {
     showingPhoto = on;
@@ -108,13 +126,16 @@ const Viewer = (() => {
     if (!viewer.open) viewer.showModal();
     watchZoom();
     setPhotoView(false);
+    Exporter.show(frame, () => drawing);
   }
   function close() {
     if (!viewer.open) return;
+    Exporter.reset();
     viewer.close();
     Effects.release(big);
   }
   viewer.addEventListener("close", () => {
+    Exporter.reset();
     const frame = open;
     open = null;
     if (frame) {
@@ -129,13 +150,16 @@ const Viewer = (() => {
 
   // One render at a time, always finishing on the newest settings.
   let rendering = false,
-    wanted = null;
-  async function change(key, value) {
+    wanted = null,
+    drawing = Promise.resolve(); // settles when no render is waiting
+  function change(key, value) {
     if (!open) return;
     open.settings[key] = value;
     controls();
     wanted = open;
-    if (rendering) return;
+    if (!rendering) drawing = render();
+  }
+  async function render() {
     rendering = true;
     viewer.classList.add("busy");
     while (wanted) {
@@ -159,24 +183,7 @@ const Viewer = (() => {
     }
     rendering = false;
     viewer.classList.remove("busy");
-  }
-
-  async function save() {
-    const button = $("#save"),
-      { effect, grid } = open,
-      photo = source(open);
-    button.disabled = true;
-    button.textContent = "Saving";
-    try {
-      await pause();
-      button.textContent = await Exporter.png(effect, grid, photo);
-      await new Promise((done) => setTimeout(done, 1600));
-    } catch (error) {
-      console.error(error);
-      say(error.message);
-    }
-    button.disabled = false;
-    button.textContent = "Save PNG";
+    Exporter.refresh();
   }
 
   /* ---- swiping between frames, unless the page is pinch-zoomed ---- */
@@ -200,7 +207,7 @@ const Viewer = (() => {
 
   /* ---- keys ---- */
   addEventListener("keydown", (e) => {
-    if (!viewer.open) return;
+    if (!viewer.open || $("#options").open) return;
     const tag = e.target.tagName;
     // Holding Space shows the photo. On a button it presses the button.
     if (e.code === "Space" && !/INPUT|SELECT|BUTTON/.test(tag)) {
@@ -230,17 +237,11 @@ const Viewer = (() => {
   size.onkeydown = sizeKey;
   $("#colors").oninput = (e) => change("colors", +e.target.value);
   $("#palette").onchange = (e) => change("palette", e.target.value);
+  $("#vibrance").oninput = (e) => setVibrance(+e.target.value);
   $("#compare").onclick = () => setPhotoView(!showingPhoto);
-  $("#save").onclick = save;
   $("#back").onclick = close;
   $("#prev").onclick = () => step(-1);
   $("#next").onclick = () => step(1);
-
-  // Cmd-S in the Mac app.
-  window.pmSave = () => {
-    if (!open) return say("Open a frame first, then press Cmd-S.");
-    if (!$("#save").disabled) save();
-  };
 
   return { show, close, fit };
 })();

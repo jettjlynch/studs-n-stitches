@@ -20,6 +20,7 @@ const pieces = ORDER.map((id) => {
       cells: effect.cells[1],
       colors: effect.colors,
       palette: "auto",
+      vibrance: 0,
     },
     sample: null,
     photo: null,
@@ -43,7 +44,8 @@ function say(text) {
 /* ---- drawing ---- */
 // These scripts share one global scope with engine.js, which has its own gridFor:
 // reusing one of its names would break drawing without a worker.
-function frameGrid(frame, count = frame.settings.cells) {
+// cut leaves out the background around the edges, for a transparent export.
+function frameGrid(frame, count = frame.settings.cells, cut = false) {
   const { effect, settings, photo } = frame;
   const cells = count * (effect.oversample || 1);
   return Photos.grid(
@@ -51,6 +53,7 @@ function frameGrid(frame, count = frame.settings.cells) {
     { ...settings, cells },
     effect.aspect || 1,
     effect.tone !== false,
+    cut,
   );
 }
 // A small frame can ask for fewer, larger pieces than the full view.
@@ -73,7 +76,7 @@ function paint(canvas, frame, width, photoOnly = false, grid = frame.grid) {
   canvas.height = h;
   const ctx = canvas.getContext("2d");
   if (photoOnly) ctx.drawImage(photo.canvas, 0, 0, w, h);
-  else effect.draw(ctx, grid, cw, source(frame));
+  else effect.draw(ctx, grid, cw, source(frame), frame.settings);
 }
 // Effects that can print from the photo do so until the colours are changed.
 function source({ effect, settings, photo }) {

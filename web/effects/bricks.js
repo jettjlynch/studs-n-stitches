@@ -9,10 +9,7 @@ Effects.add({
   log: true,
   colors: 16,
   ready: () => Bricks.load(),
-  draw: (ctx, grid, cw) => Bricks.paint(ctx.canvas, grid),
-  // Written one line at a time, so it can pass the canvas size limit.
-  png: (grid) =>
-    Bricks.png(grid, {
-      size: Math.max(24, Math.min(64, Math.round(3072 / grid.W))),
-    }),
+  // Vibrance runs from -100 to 100 on the slider.
+  draw: (ctx, grid, cw, photo, { vibrance }) =>
+    Bricks.paint(ctx.canvas, grid, vibrance / 100),
 });
