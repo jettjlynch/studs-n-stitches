@@ -1,4 +1,4 @@
-// Pixel Maker for Mac: a thin native shell around web/index.html (no Electron, no network, no dependencies).
+// Studs n Stitches for Mac: a thin native shell around web/index.html (no Electron, no network, no dependencies).
 // The page does all the work. This file adds: the window, a native open panel, a native save panel,
 // Open With / drop-on-icon, and a small menu so Cmd-O, Cmd-S, Cmd-V and Cmd-Q behave.
 import Cocoa
@@ -22,17 +22,18 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
     web.setValue(false, forKey: "drawsBackground")
 
     window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 1060, height: 720),
+      contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
     )
-    window.title = "Pixel Maker"
+    window.title = "Studs n Stitches"
     window.appearance = NSAppearance(named: .darkAqua)
-    window.backgroundColor = NSColor(srgbRed: 10 / 255, green: 13 / 255, blue: 12 / 255, alpha: 1)
+    window.backgroundColor = NSColor(srgbRed: 23 / 255, green: 46 / 255, blue: 53 / 255, alpha: 1)
     window.titlebarAppearsTransparent = true
-    window.minSize = NSSize(width: 420, height: 560)
+    // Wide enough for the page's desktop layout, tall enough for its controls beside the picture.
+    window.contentMinSize = NSSize(width: 800, height: 680)
     window.contentView = web
-    window.setFrameAutosaveName("PixelMakerMain")
-    if !window.setFrameUsingName("PixelMakerMain") { window.center() }
+    window.setFrameAutosaveName("Main")
+    if !window.setFrameUsingName("Main") { window.center() }
 
     buildMenu()
     window.makeKeyAndOrderFront(nil)
@@ -50,9 +51,9 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
   func showLoadError() {
     loaded = false
     let alert = NSAlert()
-    alert.messageText = "Pixel Maker could not open the editor"
+    alert.messageText = "Studs n Stitches could not open"
     alert.informativeText =
-      "Rebuild the app with app/build.sh, then open the complete PixelMaker.app bundle."
+      "Rebuild the app with app/build.sh, then open the complete StudsNStitches.app bundle."
     alert.addButton(withTitle: "Quit")
     alert.beginSheetModal(for: window) { _ in NSApp.terminate(nil) }
   }
@@ -64,16 +65,16 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
     if loaded { urls.first.map(openPhoto) } else { pending = urls }
   }
   func webView(_ w: WKWebView, didFail nav: WKNavigation!, withError e: Error) {
-    NSLog("PixelMaker load failed (code %ld)", (e as NSError).code)
+    NSLog("StudsNStitches load failed (code %ld)", (e as NSError).code)
     showLoadError()
   }
   func webView(_ w: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError e: Error)
   {
-    NSLog("PixelMaker load failed (code %ld)", (e as NSError).code)
+    NSLog("StudsNStitches load failed (code %ld)", (e as NSError).code)
     showLoadError()
   }
   func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
-    NSLog("PixelMaker web process ended, reloading")
+    NSLog("StudsNStitches web process ended, reloading")
     w.reload()
   }
   // Resolve symlinks and compare path components, so sibling prefixes and ../ cannot escape.
@@ -116,7 +117,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
     p.message = "Choose a photo"
     if p.runModal() == .OK, let u = p.url { openPhoto(u) }
   }
-  @objc func savePNG() {
+  @objc func save() {
     web.evaluateJavaScript("window.pmSave && window.pmSave()", completionHandler: nil)
   }
 
@@ -161,14 +162,14 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
     }
     let appM = NSMenu()
     appM.addItem(
-      item("About Pixel Maker", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+      item("About Studs n Stitches", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
     appM.addItem(.separator())
-    appM.addItem(item("Hide Pixel Maker", #selector(NSApplication.hide(_:)), "h"))
+    appM.addItem(item("Hide Studs n Stitches", #selector(NSApplication.hide(_:)), "h"))
     appM.addItem(.separator())
-    appM.addItem(item("Quit Pixel Maker", #selector(NSApplication.terminate(_:)), "q"))
+    appM.addItem(item("Quit Studs n Stitches", #selector(NSApplication.terminate(_:)), "q"))
     let fileM = NSMenu(title: "File")
     fileM.addItem(item("Open Photo…", #selector(openDialog), "o", target: self))
-    fileM.addItem(item("Save PNG…", #selector(savePNG), "s", target: self))
+    fileM.addItem(item("Save…", #selector(save), "s", target: self))
     fileM.addItem(.separator())
     fileM.addItem(item("Close", #selector(NSWindow.performClose(_:)), "w"))
     let editM = NSMenu(title: "Edit")
@@ -177,7 +178,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDe
     editM.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a"))
     let winM = NSMenu(title: "Window")
     winM.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
-    for (t, m) in [("Pixel Maker", appM), ("File", fileM), ("Edit", editM), ("Window", winM)] {
+    for (t, m) in [("Studs n Stitches", appM), ("File", fileM), ("Edit", editM), ("Window", winM)] {
       let top = NSMenuItem()
       top.submenu = m
       m.title = t

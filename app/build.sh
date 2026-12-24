@@ -1,33 +1,42 @@
 #!/bin/bash
-# Builds dist/PixelMaker.app (universal, ad-hoc signed) and dist/PixelMaker-mac.zip from web/index.html.
-# Needs only Xcode command line tools (swiftc, codesign, iconutil, lipo, ditto) and Pillow for the icon.
+# Builds dist/StudsNStitches.app (universal, ad-hoc signed) and dist/StudsNStitches-mac.zip from web/.
+# Needs Xcode command line tools (swiftc, codesign, iconutil, lipo, ditto), Python 3 and Pillow for the icon.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python
 # Fail before archiving a working build if an input is missing.
-for input in web/index.html web/styles.css web/engine.js web/sample.js web/app.js web/bricks.js web/bricks-material.js app/PixelMaker.swift app/Info.plist app/make_icon.py; do
+for input in app/StudsNStitches.swift app/Info.plist app/make_icon.py app/web_files.py; do
   [ -s "$input" ] || { echo "Missing build input: $input" >&2; exit 1; }
 done
-APP=dist/PixelMaker.app
+$PY app/web_files.py web
+APP=dist/StudsNStitches.app
+ZIP=dist/StudsNStitches-mac.zip
 TAG=$(date +%Y%m%d-%H%M%S)-$$
 ARCHIVE="dist/_bak/$(date +%Y-%m)/$TAG"
 mkdir -p "$ARCHIVE"
-[ ! -e "$APP" ] || mv "$APP" "$ARCHIVE/PixelMaker.app"
-[ ! -e dist/PixelMaker-mac.zip ] || mv dist/PixelMaker-mac.zip "$ARCHIVE/PixelMaker-mac.zip"
+[ ! -e "$APP" ] || mv "$APP" "$ARCHIVE/StudsNStitches.app"
+[ ! -e "$ZIP" ] || mv "$ZIP" "$ARCHIVE/StudsNStitches-mac.zip"
 BUILD="dist/.build-$TAG"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$BUILD"
+RESOURCES="$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$RESOURCES" "$BUILD"
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos12.0" app/PixelMaker.swift -o "$BUILD/PixelMaker-$arch"
+  swiftc -O -target "$arch-apple-macos12.0" app/StudsNStitches.swift -o "$BUILD/StudsNStitches-$arch"
 done
-lipo -create "$BUILD/PixelMaker-arm64" "$BUILD/PixelMaker-x86_64" -output "$APP/Contents/MacOS/PixelMaker"
+lipo -create "$BUILD/StudsNStitches-arm64" "$BUILD/StudsNStitches-x86_64" -output "$APP/Contents/MacOS/StudsNStitches"
 cp app/Info.plist "$APP/Contents/Info.plist"
-for asset in index.html styles.css engine.js sample.js app.js bricks.js bricks-material.js; do
-  cp "web/$asset" "$APP/Contents/Resources/$asset"
-  cmp "web/$asset" "$APP/Contents/Resources/$asset"
-done
-PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python
-$PY app/make_icon.py "$APP/Contents/Resources/AppIcon.icns"
+# Every file in web/, subfolders included, except hidden files and _bak.
+(cd web && find . -mindepth 1 \( -name '.*' -o -name _bak \) -prune -o -type f -print) >"$BUILD/web-files"
+while IFS= read -r file; do
+  mkdir -p "$(dirname "$RESOURCES/$file")"
+  cp "web/$file" "$RESOURCES/$file"
+  cmp "web/$file" "$RESOURCES/$file"
+done <"$BUILD/web-files"
+$PY app/web_files.py "$RESOURCES"
+# The icon tool keeps its working files beside its output, so draw outside the app.
+$PY app/make_icon.py "$BUILD/AppIcon.icns"
+cp "$BUILD/AppIcon.icns" "$RESOURCES/AppIcon.icns"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
-ditto -c -k --keepParent "$APP" dist/PixelMaker-mac.zip
+ditto -c -k --keepParent "$APP" "$ZIP"
 # Retain compiler outputs and prior bundles for rollback.
-echo "built $APP and dist/PixelMaker-mac.zip"
+echo "built $APP and $ZIP"
