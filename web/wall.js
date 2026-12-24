@@ -190,7 +190,18 @@ function setOwn(photo) {
 async function take(file) {
   if (!file) return;
   try {
-    await setOwn(await Photos.fromFile(file));
+    const photo = await Photos.fromFile(file);
+    // An empty picture fails here, while the old one is still on the wall.
+    try {
+      await Photos.grid(photo, { cells: 16, colors: 2, palette: "auto" });
+    } catch (error) {
+      Photos.forget(photo);
+      throw error;
+    }
+    const hung = setOwn(photo);
+    if (photo.trimmed)
+      say("That photo is very tall, so only its middle is used.");
+    await hung;
   } catch (error) {
     say(error.message);
   }

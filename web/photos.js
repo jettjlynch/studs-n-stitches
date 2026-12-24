@@ -2,7 +2,8 @@
 // responsive. A "photo" is { id, canvas, width, height }.
 "use strict";
 const Photos = (() => {
-  const SIZE = 900; // longest side the engine samples
+  const SIZE = 900, // longest side the engine samples
+    TALLEST = 4; // height over width; more would make huge canvases
   const DEFAULTS = {
     palette: "auto",
     clean: true,
@@ -180,16 +181,28 @@ onmessage = ({ data }) => {
   }
 
   function make(drawable) {
-    const canvas = loadCanvasFrom(
+    let canvas = loadCanvasFrom(
       drawable,
       drawable.naturalWidth || drawable.width,
       drawable.naturalHeight || drawable.height,
     );
+    const height = Math.min(canvas.height, canvas.width * TALLEST),
+      trimmed = height < canvas.height;
+    if (trimmed) {
+      const middle = document.createElement("canvas");
+      middle.width = canvas.width;
+      middle.height = height;
+      middle
+        .getContext("2d")
+        .drawImage(canvas, 0, Math.round((height - canvas.height) / 2));
+      canvas = middle;
+    }
     return {
       id: "p" + ++nextPhoto,
       canvas,
       width: canvas.width,
       height: canvas.height,
+      trimmed,
     };
   }
 

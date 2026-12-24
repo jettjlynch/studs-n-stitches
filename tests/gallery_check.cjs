@@ -21,6 +21,7 @@ const {
   makeReferenceImage,
   runNodeEngine,
   makeTurnedJpeg,
+  loadShapePhoto,
   runSuite,
 } = require("./browser.cjs");
 
@@ -416,6 +417,78 @@ async function files({ browser, engine, url, tmpDir, ok }) {
   }
 }
 
+// Photos that once broke the wall: nothing in them, or far taller than wide.
+async function oddPhotos({ browser, engine, url, width, ok }) {
+  const tag = `${engine} odd photos ${width}`;
+  console.log(tag);
+  const { page, context, errors } = await open(browser, url, width);
+  const blank = async (w, h) =>
+    Buffer.from(
+      await page.evaluate(
+        ([w, h]) => {
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          return c.toDataURL("image/png").split(",")[1];
+        },
+        [w, h],
+      ),
+      "base64",
+    );
+  try {
+    const before = await fingerprint(
+      page,
+      '.piece[data-effect="pixels"] canvas',
+    );
+    await page.setInputFiles("#file", {
+      name: "empty.png",
+      mimeType: "image/png",
+      buffer: await blank(64, 64),
+    });
+    await page.waitForSelector("#note.on");
+    ok(
+      (await page.textContent("#note")) === "That photo has nothing to draw.",
+      `${tag} empty photo explained`,
+    );
+    const after = await fingerprint(
+      page,
+      '.piece[data-effect="pixels"] canvas',
+    );
+    ok(
+      after.hash === before.hash &&
+        (await page.$$(".piece.waiting")).length === 0 &&
+        (await page.isHidden("#samples")),
+      `${tag} empty photo leaves the wall alone`,
+    );
+    errors.length = 0; // the refusal may be logged
+
+    await loadShapePhoto(page, 390, 3900);
+    ok(
+      (await page.textContent("#note")).includes("very tall"),
+      `${tag} trimming explained`,
+    );
+    ok(
+      await page.evaluate(() =>
+        pieces.every((p) => p.photo.height === p.photo.width * 4),
+      ),
+      `${tag} tall photo keeps its middle`,
+    );
+    for (const id of IDS) {
+      await openEffect(page, id);
+      const over = await page.evaluate(() => {
+        const picture = document.querySelector("#big").getBoundingClientRect(),
+          stage = document.querySelector("#stage").getBoundingClientRect();
+        return picture.top < stage.top || picture.bottom > stage.bottom;
+      });
+      ok(!over, `${tag} ${id} tall photo fits the stage`);
+      await shut(page);
+    }
+    ok(!errors.length, `${tag} errors: ${errors.join(" | ")}`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function fallback({ browser, engine, url, kind, ok }) {
   const tag = `${engine} worker ${kind} ${kindOf(url)}`;
   console.log(tag);
@@ -692,6 +765,12 @@ runSuite(
       "behaviour",
       () => behaviour({ browser, engine, url: fileUrl, ok }),
     ]);
+    for (const width of [390, 1280]) {
+      steps.push([
+        `odd photos ${width}`,
+        () => oddPhotos({ browser, engine, url: fileUrl, width, ok }),
+      ]);
+    }
     steps.push([
       "rendering",
       () => rendering({ browser, engine, fileUrl, httpUrl, ok }),

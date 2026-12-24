@@ -45,7 +45,7 @@ const Viewer = (() => {
       ratio = open.photo.width / open.photo.height,
       spaceX = stage.clientWidth - parseFloat(room.paddingLeft) * 2 - edgeX,
       spaceY = stage.clientHeight - parseFloat(room.paddingTop) * 2 - edgeY,
-      width = Math.max(80, Math.floor(Math.min(spaceX, spaceY * ratio)));
+      width = Math.max(1, Math.floor(Math.min(spaceX, spaceY * ratio)));
     big.style.width = width + "px";
     big.style.height = width / ratio + "px";
     paint(big, open, width, showingPhoto);
@@ -87,6 +87,8 @@ const Viewer = (() => {
     $("#title").textContent = effect.name;
     $("#across").textContent = effect.across;
     showSize(open);
+    // Beyond its own number, an effect that prints from the photo looks the same.
+    $("#colors").max = effect.fromPhoto ? effect.colors : 64;
     $("#colors").value = settings.colors;
     $("#colorsValue").value = settings.colors;
     $("#palette").value = settings.palette;
