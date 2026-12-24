@@ -6,266 +6,91 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0a0d0c" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta
-      name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
-    />
+    <meta name="theme-color" content="#1f3d45" />
     <meta
       name="description"
-      content="Drop a photo, get crisp pixel art. Every cell is one solid colour. Runs in your browser, nothing is uploaded."
+      content="Studs n Stitches turns a photo into bricks, pixels, mosaic, beads, stitches, knitting and print dots."
     />
-    <title>Pixel Maker</title>
+    <title>Studs n Stitches</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body>
-    <header>
-      <h1 aria-label="Pixel Maker">
-        <canvas id="title" width="10" height="5"></canvas>
-      </h1>
-      <div class="header-actions">
-        <button class="ghost" id="change" type="button">New photo</button>
-      </div>
-    </header>
+  <body data-state="busy">
+    <h1 class="visually-hidden">Studs n Stitches</h1>
+    <div id="actions">
+      <button id="samples" aria-label="Back to samples" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="6" height="6" rx="1" />
+          <rect x="14" y="4" width="6" height="6" rx="1" />
+          <rect x="4" y="14" width="6" height="6" rx="1" />
+          <rect x="14" y="14" width="6" height="6" rx="1" />
+        </svg>
+      </button>
+      <button class="primary" id="add" aria-label="Add your photo">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7"
+          />
+          <path d="m4 17 4.5-4.5 4 4 2.5-2.5 4 4" />
+          <path d="M18 3v6M15 6h6" />
+        </svg>
+      </button>
+    </div>
 
-    <main id="main">
-      <div class="workspace" id="workspace">
-        <section class="stage" id="stage" aria-label="Preview." tabindex="0">
-          <div class="welcome">
-            <button
-              class="drop"
-              id="drop"
-              role="button"
-              type="button"
-              aria-label="Choose a photo"
-            >
-              <span class="demo" aria-hidden="true"
-                ><canvas id="demoPhoto"></canvas><canvas id="demoPixel"></canvas
-              ></span>
-              <span class="big">Drop a photo here</span>
-            </button>
-          </div>
-          <div class="image-plane" id="pixelPlane">
-            <canvas id="out"></canvas
-            ><canvas id="previous" aria-hidden="true"></canvas>
-          </div>
-          <div id="origClip">
-            <div class="image-plane" id="photoPlane">
-              <canvas id="orig"></canvas>
-            </div>
-          </div>
-        </section>
-        <div class="original-control">
-          <button
-            id="originalBtn"
-            type="button"
-            aria-label="Hold to show original photo"
-            aria-pressed="false"
-          >
-            Original
-          </button>
+    <main id="wall"></main>
+
+    <dialog id="viewer" aria-labelledby="title">
+      <nav>
+        <button id="back">Back to the wall</button>
+        <h2 id="title" tabindex="-1" autofocus></h2>
+        <div>
+          <button id="prev" aria-label="Previous effect">Prev</button>
+          <button id="next" aria-label="Next effect">Next</button>
         </div>
+      </nav>
+      <div id="stage">
+        <div class="frame"><canvas id="big"></canvas></div>
       </div>
-      <section class="side" id="side" aria-label="Controls">
-        <button
-          id="grabber"
-          type="button"
-          aria-expanded="false"
-          aria-controls="editorControls"
-        >
-          Edit photo
-        </button>
-        <div class="card" id="editorControls">
-          <div class="sliders">
-            <div class="lab main-lab">
-              <span>Pixel size</span><b id="cellsV"></b>
-            </div>
-            <div class="sl" id="slSize">
-              <input
-                type="range"
-                id="size"
-                min="0"
-                max="100"
-                step="0.1"
-                value="46.3"
-                aria-label="Pixel size, chunky to fine"
-              />
-              <div class="ticks" id="tkSize"></div>
-            </div>
-            <div class="ends"><span>Chunky</span><span>Fine</span></div>
-          </div>
-          <div class="tweaks">
-            <div class="slim col-control" id="colRow">
-              <div class="lab"><span>Colours</span><b id="colorsV"></b></div>
-              <div class="sl" id="slCol">
-                <input
-                  type="range"
-                  id="colors"
-                  min="2"
-                  max="64"
-                  step="1"
-                  value="16"
-                  aria-label="Number of colours"
-                />
-                <div class="ticks" id="tkCol"></div>
-              </div>
-            </div>
-            <div class="palette-group">
-              <div class="lab palette-label">
-                <span>Palette</span><b id="paletteV">Original</b>
-              </div>
-              <div
-                class="chips"
-                id="palChips"
-                role="group"
-                aria-label="Palette"
-              ></div>
-            </div>
-            <div class="style-group">
-              <div class="lab">
-                <span>Pixel style</span><b id="styleV">Pixels</b>
-              </div>
-              <div
-                class="chips"
-                id="styleChips"
-                role="group"
-                aria-label="Pixel style"
-              >
-                <button
-                  class="chip"
-                  type="button"
-                  data-style="pixels"
-                  aria-pressed="true"
-                >
-                  <canvas aria-hidden="true"></canvas><small>Pixels</small>
-                </button>
-                <button
-                  class="chip"
-                  type="button"
-                  data-style="bricks"
-                  aria-pressed="false"
-                >
-                  <canvas aria-hidden="true"></canvas><small>Bricks</small>
-                </button>
-              </div>
-            </div>
-            <div class="slim col-control" id="vibranceRow" hidden>
-              <div class="lab">
-                <span>Vibrance</span><b id="vibranceV">0</b>
-              </div>
-              <div class="sl" id="slVibrance">
-                <input
-                  type="range"
-                  id="vibrance"
-                  min="-100"
-                  max="100"
-                  step="1"
-                  value="0"
-                  aria-label="Brick vibrance"
-                />
-                <div class="ticks" id="tkVibrance"></div>
-              </div>
-            </div>
-          </div>
+      <div id="shelf">
+        <label class="slider">
+          <span
+            ><span id="across"></span> <output id="sizeValue"></output
+          ></span>
+          <input type="range" id="size" step="2" />
+        </label>
+        <label class="slider">
+          <span>Colours <output id="colorsValue"></output></span>
+          <input type="range" id="colors" min="2" max="64" step="1" />
+        </label>
+        <label class="slider">
+          <span>Palette</span>
+          <select id="palette"></select>
+        </label>
+        <div class="buttons">
+          <button id="compare" aria-pressed="false">Show photo</button>
+          <button class="primary" id="save">Save PNG</button>
         </div>
-        <div class="actions">
-          <button
-            class="btn primary"
-            id="exportBtn"
-            type="button"
-            aria-haspopup="dialog"
-            disabled
-          >
-            Export…
-          </button>
-        </div>
-      </section>
-    </main>
-    <dialog id="exportDialog" aria-labelledby="exportTitle">
-      <div class="export-sheet" id="exportSheet">
-        <div class="export-group" data-opaque>
-          <div class="export-title">
-            <h2 id="exportTitle">Export</h2>
-            <small id="pngPx"></small>
-          </div>
-          <div class="segments" id="formats" role="group" aria-label="Format">
-            <button type="button" data-format="png" aria-pressed="true">
-              PNG</button
-            ><button type="button" data-format="svg" aria-pressed="false">
-              SVG
-            </button>
-          </div>
-          <div class="segments" id="sizes" role="group" aria-label="Size">
-            <button type="button" data-scale="1" aria-pressed="false">1×</button
-            ><button type="button" data-scale="4" aria-pressed="false">
-              4×</button
-            ><button type="button" data-scale="8" aria-pressed="true">8×</button
-            ><button type="button" data-scale="custom" aria-pressed="false">
-              Custom
-            </button>
-          </div>
-          <div
-            class="segments"
-            id="brickSizes"
-            role="group"
-            aria-label="Size"
-            hidden
-          >
-            <button type="button" data-size="32" aria-pressed="false">
-              Small</button
-            ><button type="button" data-size="64" aria-pressed="true">
-              Medium</button
-            ><button type="button" data-size="128" aria-pressed="false">
-              Large</button
-            ><button type="button" data-size="512" aria-pressed="false">
-              Full
-            </button>
-          </div>
-          <label class="custom-scale" id="customRow" hidden
-            >Scale<input
-              id="customScale"
-              type="number"
-              min="1"
-              max="32"
-              step="1"
-              value="8"
-              inputmode="numeric"
-          /></label>
-          <p class="export-sub" id="exportHint">
-            Each pixel becomes an 8 × 8 block.
-          </p>
-          <p class="export-sub" id="brickLimit" hidden></p>
-          <p class="export-warning" id="exportWarning" hidden>
-            This is a very large file. It can take a minute to save, and some
-            apps may not open it.
-          </p>
-          <label class="toggle"
-            ><input id="transparent" type="checkbox" /><span class="toggle-text"
-              ><b>Transparent background</b
-              ><small>Remove the colour around the edges</small></span
-            ><i class="switch" aria-hidden="true"></i
-          ></label>
-          <button class="btn" id="saveExport" type="button">Save PNG</button>
-          <div class="export-secondary">
-            <button class="btn" id="copyExport" type="button">Copy</button
-            ><button class="btn" id="shareExport" type="button" hidden>
-              Share…
-            </button>
-          </div>
-          <p id="exportStatus" class="export-sub" role="status"></p>
-        </div>
-        <button class="cancel" id="cancelExport" type="button">Cancel</button>
       </div>
     </dialog>
-    <div class="toast" id="toast" role="status"></div>
-    <input type="file" id="file" accept="image/*" hidden />
 
+    <div id="note" role="status"></div>
+
+    <input type="file" id="file" accept="image/*" hidden />
     <script src="engine.js"></script>
-    <script src="sample.js"></script>
     <script src="bricks-material.js"></script>
     <script src="bricks.js"></script>
-    <script src="app.js"></script>
+    <script src="assets.js"></script>
+    <script src="effects/common.js"></script>
+    <script src="effects/bricks.js"></script>
+    <script src="effects/pixels.js"></script>
+    <script src="effects/crossstitch.js"></script>
+    <script src="effects/beads.js"></script>
+    <script src="effects/knit.js"></script>
+    <script src="effects/mosaic.js"></script>
+    <script src="effects/halftone.js"></script>
+    <script src="photos.js"></script>
+    <script src="export.js"></script>
+    <script src="wall.js"></script>
+    <script src="viewer.js"></script>
   </body>
 </html>
