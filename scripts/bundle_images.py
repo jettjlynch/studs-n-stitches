@@ -7,11 +7,13 @@ but it may read a data URL. Each image becomes web/assets/<kind>/<name>.js.
     python scripts/bundle_images.py samples path/to/frog.jpg ...
 
 PNG maps are stored as lossless WebP and checked pixel for pixel. JPEG photos
-are stored as they are.
+keep their exact picture data, without the camera details, location or other
+notes a photo can carry.
 """
 
 import base64
 import io
+import re
 import sys
 from pathlib import Path
 
@@ -20,10 +22,29 @@ from PIL import Image
 ASSETS = Path(__file__).resolve().parents[1] / "web" / "assets"
 
 
+def without_metadata(data):
+    """A JPEG with only the parts needed to show it."""
+    if data[:2] != b"\xff\xd8":
+        raise SystemExit("not a JPEG file")
+    kept, at = bytearray(data[:2]), 2
+    while data[at + 1] != 0xDA:  # the picture itself starts here
+        marker, end = data[at + 1], at + 2 + int.from_bytes(data[at + 2 : at + 4], "big")
+        if data[at] != 0xFF or end >= len(data):
+            raise SystemExit("the JPEG file is damaged")
+        # JFIF and Adobe's colour note stay. Other application parts and comments go.
+        if marker in (0xE0, 0xEE) or not (0xE1 <= marker <= 0xEF or marker == 0xFE):
+            kept += data[at:end]
+        at = end
+    last = data.rfind(b"\xff\xd9")
+    if last < at:
+        raise SystemExit("the JPEG file is damaged")
+    return bytes(kept + data[at : last + 2])
+
+
 def encode(path):
     """The media type and bytes to bundle for one image."""
     if path.suffix.lower() in (".jpg", ".jpeg"):
-        return "image/jpeg", path.read_bytes()
+        return "image/jpeg", without_metadata(path.read_bytes())
     with Image.open(path) as image:
         pixels = image.convert("RGBA")
     buffer = io.BytesIO()
@@ -35,6 +56,9 @@ def encode(path):
 
 
 def bundle(kind, path):
+    # The name goes into the script, so it has to be a plain one.
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", path.stem):
+        raise SystemExit(f"{path.name}: use only letters, digits, - and _ in the name")
     media, data = encode(path)
     name = f"{kind}/{path.stem}"
     target = ASSETS / f"{name}.js"
